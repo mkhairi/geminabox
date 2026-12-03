@@ -26,6 +26,8 @@ class ConfigRuTest < Minitest::Test
     ENV["SESSION_SECRET"] = "s" * 64
     ENV["GEMINABOX_DATA"] = @data_backup
     ENV.delete("GEMINABOX_IP_WHITELIST")
+    ENV.delete("GEMINABOX_SECURE_COOKIE")
+    ENV.delete("RACK_ENV")
   end
 
   def teardown
@@ -383,5 +385,51 @@ class ConfigRuTest < Minitest::Test
     cookie = plain_http.last_response.headers["set-cookie"].to_s
     assert_match(/geminabox\.session=/, cookie)
     refute_match(/;\s*secure/i, cookie)
+  end
+
+  # Boots a fresh app, because config.ru reads the ENV at boot. Returns the
+  # Set-Cookie header of GET /login and the text the boot wrote to stderr.
+  def login_cookie_with(secure_cookie, rack_env: nil, https: true)
+    ENV["GEMINABOX_SECURE_COOKIE"] = secure_cookie
+    ENV["RACK_ENV"] = rack_env if rack_env
+    cookie = nil
+    _out, err = capture_io do
+      session = Rack::Test::Session.new(boot)
+      env = { "REMOTE_ADDR" => OUTSIDE_IP }
+      env["HTTPS"] = "on" if https
+      session.get "/login", {}, env
+      cookie = session.last_response.headers["set-cookie"].to_s
+    end
+    [cookie, err]
+  end
+
+  test "GEMINABOX_SECURE_COOKIE accepts 1 and a padded, mixed-case true" do
+    ["1", " TRUE "].each do |value|
+      cookie, err = login_cookie_with(value)
+      assert_match(/geminabox\.session=[^\n]*;\s*secure/i, cookie, "value #{value.inspect}")
+      refute_match(/GEMINABOX_SECURE_COOKIE/, err, "value #{value.inspect} must not warn")
+    end
+  end
+
+  test "GEMINABOX_SECURE_COOKIE=0 overrides the production default" do
+    cookie, err = login_cookie_with("0", rack_env: "production", https: false)
+    assert_match(/geminabox\.session=/, cookie)
+    refute_match(/;\s*secure/i, cookie)
+    refute_match(/GEMINABOX_SECURE_COOKIE/, err)
+  end
+
+  test "an unknown GEMINABOX_SECURE_COOKIE warns and keeps the production default" do
+    cookie, err = login_cookie_with("no", rack_env: "production")
+    assert_match(/geminabox\.session=[^\n]*;\s*secure/i, cookie)
+    assert_includes err,
+                    '[geminabox] GEMINABOX_SECURE_COOKIE="no" not recognized; use true or false. Using true.'
+  end
+
+  test "an unknown GEMINABOX_SECURE_COOKIE outside production warns and keeps Secure off" do
+    cookie, err = login_cookie_with("no", https: false)
+    assert_match(/geminabox\.session=/, cookie)
+    refute_match(/;\s*secure/i, cookie)
+    assert_includes err,
+                    '[geminabox] GEMINABOX_SECURE_COOKIE="no" not recognized; use true or false. Using false.'
   end
 end

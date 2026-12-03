@@ -137,11 +137,16 @@ end
 # Browsers send a Secure cookie over HTTPS only. rack-session then skips
 # the cookie unless the request is HTTPS (HTTPS=on or X-Forwarded-Proto:
 # https from the proxy), so an HTTP-only deployment must set this to false.
+secure_cookie_default = ENV["RACK_ENV"] == "production"
 secure_cookie =
   case ENV.fetch("GEMINABOX_SECURE_COOKIE", "").strip.downcase
   when "true", "1" then true
   when "false", "0" then false
-  else ENV["RACK_ENV"] == "production"
+  when "" then secure_cookie_default
+  else
+    warn "[geminabox] GEMINABOX_SECURE_COOKIE=#{ENV["GEMINABOX_SECURE_COOKIE"].inspect} " \
+         "not recognized; use true or false. Using #{secure_cookie_default}."
+    secure_cookie_default
   end
 
 # Order matters.
