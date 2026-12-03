@@ -28,6 +28,9 @@ class GeminaboxProtectedRoutes
       return Geminabox::LoginThrottle.too_many_response(ip, seconds)
     end
 
+    # The /login form sets this for the admin account only.
+    return @app.call(env) if logged_in?(env)
+
     return @app.call(env) if authorized?(env)
 
     # A request without credentials is a client asking for the challenge,
@@ -43,6 +46,11 @@ class GeminaboxProtectedRoutes
       rule[:methods].include?(request.request_method) &&
         rule[:path].match?(request.path_info)
     end
+  end
+
+  def logged_in?(env)
+    session = env["rack.session"]
+    session.respond_to?(:[]) && session[:logged_in] == true
   end
 
   def authorized?(env)
@@ -64,7 +72,7 @@ class GeminaboxProtectedRoutes
   def unauthorized_response
     [
       401,
-      { "WWW-Authenticate" => 'Basic realm="Restricted Area"' },
+      { "www-authenticate" => 'Basic realm="Restricted Area"' },
       ["Authorization Required"]
     ]
   end
@@ -84,13 +92,13 @@ if session_secret.length < 64
   raise "SESSION_SECRET must be set to at least 64 characters. Generate one with: openssl rand -hex 64"
 end
 
-use GeminaboxProtectedRoutes, username: username, password: password
 use Rack::Session::Cookie,
     key: "geminabox.session",
     secret: session_secret,
     same_site: :lax,
     httponly: true,
     expire_after: 1000 # sec
+use GeminaboxProtectedRoutes, username: username, password: password
 use Rack::Protection
 # Browser forms carry a session token. CLI clients (gem push, gem inabox,
 # bundler) send an Authorization header and no session, so they skip it.

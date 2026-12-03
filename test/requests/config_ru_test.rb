@@ -114,6 +114,44 @@ class ConfigRuTest < Minitest::Test
     assert_match(%r{href="[^"]*/upload"}, last_response.body)
   end
 
+  def log_in
+    token = login_token
+    post "/login", { username: "admin", password: "secret", authenticity_token: token },
+         "REMOTE_ADDR" => OUTSIDE_IP
+    assert last_response.redirect?, "login failed: #{last_response.status}"
+    token
+  end
+
+  test "a logged-in admin opens the upload page without Basic auth" do
+    log_in
+    get "/upload", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 200, last_response.status
+  end
+
+  test "a logged-in admin deletes a gem from the UI without Basic auth" do
+    inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
+    token = log_in
+    post "/gems/foo-1.2.3.gem", { _method: "DELETE", authenticity_token: token },
+         "REMOTE_ADDR" => OUTSIDE_IP
+    assert last_response.redirect?, "expected redirect, got #{last_response.status}"
+    refute File.exist?(File.join(Geminabox.data, "gems", "foo-1.2.3.gem"))
+  end
+
+  test "a logged-in admin's delete without a CSRF token is refused" do
+    inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
+    log_in
+    post "/gems/foo-1.2.3.gem", { _method: "DELETE" }, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 403, last_response.status
+    assert File.exist?(File.join(Geminabox.data, "gems", "foo-1.2.3.gem"))
+  end
+
+  test "a whitelisted IP without a session still gets 401 on upload" do
+    ENV["GEMINABOX_IP_WHITELIST"] = OUTSIDE_IP
+    get "/upload", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status
+    assert_equal 'Basic realm="Restricted Area"', last_response.headers["www-authenticate"]
+  end
+
   test "CLI clients with Basic auth skip the CSRF token" do
     basic_authorize "admin", "secret"
     post "/api/v1/gems", "not a gem", "REMOTE_ADDR" => OUTSIDE_IP, "CONTENT_TYPE" => "application/octet-stream"
