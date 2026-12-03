@@ -42,11 +42,24 @@ class GeminaboxProtectedRoutes
   private
 
   # Sinatra decodes percent-encoding before it routes, so match the decoded
-  # path, with repeated slashes collapsed. Returns nil for a path that does not
-  # decode or holds a NUL byte. The caller treats nil as protected.
+  # path. Backslashes count as "/". Resolve "." and ".." segments and collapse
+  # repeated slashes without touching the filesystem. Rack::Protection's
+  # PathTraversal does the same before this guard, and this method does not
+  # depend on it. Returns nil for a path that does not decode or holds a NUL
+  # byte. The caller treats nil as protected.
   def normalized_path(request)
-    path = Rack::Utils.unescape_path(request.path_info).squeeze("/")
-    path.include?("\0") ? nil : path
+    path = Rack::Utils.unescape_path(request.path_info).tr("\\", "/")
+    return nil if path.include?("\0")
+
+    segments = []
+    path.split("/").each do |segment|
+      next if segment.empty? || segment == "."
+
+      segment == ".." ? segments.pop : segments << segment
+    end
+    normalized = "/#{segments.join("/")}"
+    normalized += "/" if segments.any? && path.match?(%r{/\.{0,2}\z})
+    normalized
   rescue ArgumentError, EncodingError
     nil
   end
@@ -117,14 +130,20 @@ if session_secret.length < 64
   raise "SESSION_SECRET must be set to at least 64 characters. Generate one with: openssl rand -hex 64"
 end
 
+# Order matters.
+# 1. The session comes first, so every layer below reads the cookie.
+# 2. Rack::Protection comes before the guard. Its PathTraversal layer cleans
+#    PATH_INFO, and the guard must match the path Sinatra routes.
+# 3. The guard sets REMOTE_USER after an admin Basic match.
+# 4. AuthenticityToken comes last. Its allow_if reads REMOTE_USER.
 use Rack::Session::Cookie,
     key: "geminabox.session",
     secret: session_secret,
     same_site: :lax,
     httponly: true,
     expire_after: 1000 # sec
-use GeminaboxProtectedRoutes, username: username, password: password
 use Rack::Protection
+use GeminaboxProtectedRoutes, username: username, password: password
 # Browser forms carry a session token. CLI clients (gem push, gem inabox,
 # bundler) send admin Basic credentials and no session, so they skip it.
 # Only GeminaboxProtectedRoutes sets REMOTE_USER, and only after the admin

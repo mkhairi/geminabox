@@ -181,6 +181,22 @@ class ConfigRuTest < Minitest::Test
     assert_equal 401, last_response.status
   end
 
+  test "a whitelisted IP cannot reindex through dot segments" do
+    whitelist_outside_ip
+    refuse_reindex do
+      ["/./reindex", "/x/../reindex", "/%2e/reindex", "/%2E/reindex", "/x/..%2freindex"].each do |path|
+        get path, {}, "REMOTE_ADDR" => OUTSIDE_IP
+        assert_equal 401, last_response.status, "GET #{path}"
+      end
+    end
+  end
+
+  test "a whitelisted IP cannot reindex with HEAD through dot segments" do
+    whitelist_outside_ip
+    refuse_reindex { head "/./reindex", {}, "REMOTE_ADDR" => OUTSIDE_IP }
+    assert_equal 401, last_response.status
+  end
+
   test "a whitelisted IP cannot delete a gem through a percent-encoded path" do
     inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
     whitelist_outside_ip
