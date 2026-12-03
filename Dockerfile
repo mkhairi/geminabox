@@ -1,7 +1,7 @@
 # Two stages: build compiles native gems (bcrypt) with a compiler, and the
 # runtime image gets only Ruby, the installed gems, and the app.
 
-FROM ruby:4.0-slim AS build
+FROM ruby:4.0.10-slim AS build
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential \
@@ -25,7 +25,7 @@ RUN bundle install --jobs 4 \
 COPY . .
 
 
-FROM ruby:4.0-slim
+FROM ruby:4.0.10-slim
 
 WORKDIR /usr/src/app
 # config.ru defaults to /data. Point it at the volume path the README uses.
