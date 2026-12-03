@@ -18,7 +18,7 @@ module Geminabox
 
     helpers do
       def logged_in?
-        session[:logged_in]
+        LoginSession.active?(session)
       end
 
       def current_user
@@ -210,8 +210,7 @@ module Geminabox
         erb :login, layout: :layout_login
       elsif self.class.admin_credentials_match?(params[:username], params[:password])
         target = session.delete(:return_to)
-        session[:logged_in] = true
-        session[:username] = params[:username]
+        LoginSession.start(session, params[:username])
         if target&.start_with?("/") && !target.start_with?("//") && !target.match?(%r{/log(in|out)\b})
           redirect target
         else

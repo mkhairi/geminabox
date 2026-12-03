@@ -220,6 +220,18 @@ class AccessGateTest < Minitest::Test
     assert last_response.ok?
   end
 
+  test "a logged-in session idle past the limit redirects to login" do
+    post "/login", { username: "admin", password: "secret" }, "REMOTE_ADDR" => OUTSIDE_IP
+    get "/", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    assert last_response.ok?
+
+    Geminabox::LoginSession.stub(:now, Time.now.to_i + 1001) do
+      get "/", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    end
+    assert last_response.redirect?
+    assert_match %r{/login\z}, last_response.location
+  end
+
   def write_htpasswd(lines)
     path = File.join(Geminabox.data, "config", "htpasswd")
     FileUtils.mkdir_p(File.dirname(path))

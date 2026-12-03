@@ -92,8 +92,7 @@ class GeminaboxProtectedRoutes
   end
 
   def logged_in?(env)
-    session = env["rack.session"]
-    session.respond_to?(:[]) && session[:logged_in] == true
+    Geminabox::LoginSession.active?(env["rack.session"])
   end
 
   def authorized?(env)
