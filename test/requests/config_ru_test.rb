@@ -1,6 +1,8 @@
 require_relative '../test_helper'
 require 'minitest'
 require 'minitest/mock'
+require 'bcrypt'
+require 'fileutils'
 require 'rack/test'
 require 'rack/builder'
 require 'nokogiri'
@@ -257,6 +259,74 @@ class ConfigRuTest < Minitest::Test
       get path, {}, "REMOTE_ADDR" => OUTSIDE_IP
       assert_equal 200, last_response.status, "GET #{path}"
     end
+  end
+
+  def write_htpasswd(lines)
+    path = File.join(Geminabox.data, "config", "htpasswd")
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, lines.join("\n") + "\n")
+    # Bump mtime so the reload check sees a change within the same second.
+    File.utime(Time.now, Time.now + rand(1..1000), path)
+  end
+
+  # htpasswd -B writes $2y$. The bcrypt gem writes $2a$ for the same hash.
+  def htpasswd_line(user, password)
+    "#{user}:#{BCrypt::Password.create(password, cost: BCrypt::Engine::MIN_COST).sub(/\A\$2a\$/, '$2y$')}"
+  end
+
+  test "a session plus valid admin Basic credentials skips the CSRF token" do
+    log_in
+    basic_authorize "admin", "secret"
+    post "/api/v1/gems", "not a gem", "REMOTE_ADDR" => OUTSIDE_IP, "CONTENT_TYPE" => "application/octet-stream"
+    refute_equal 403, last_response.status
+  end
+
+  test "a session plus wrong admin Basic credentials is refused" do
+    inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
+    token = log_in
+    basic_authorize "admin", "wrong"
+    post "/gems/foo-1.2.3.gem", { _method: "DELETE", authenticity_token: token }, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status
+    assert File.exist?(gem_file_path)
+  end
+
+  test "a whitelisted IP gets 401 on upload with PUT, PATCH, and PROPFIND" do
+    whitelist_outside_ip
+    put "/upload", "x", "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status, "PUT"
+    patch "/upload", "x", "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status, "PATCH"
+    custom_request "PROPFIND", "/upload", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status, "PROPFIND"
+  end
+
+  test "a method override header does not turn a POST into a GET for the guard" do
+    whitelist_outside_ip
+    header "X-HTTP-Method-Override", "GET"
+    post "/upload", "x", "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status
+  end
+
+  test "a POST to a path with a NUL byte or an invalid encoding gets 401" do
+    whitelist_outside_ip
+    ["/upload%00", "/%ff"].each do |path|
+      post path, "x", "REMOTE_ADDR" => OUTSIDE_IP
+      assert_equal 401, last_response.status, "POST #{path}"
+    end
+  end
+
+  test "a whitelisted IP cannot reindex through a backslash path" do
+    whitelist_outside_ip
+    refuse_reindex { get "/", {}, "REMOTE_ADDR" => OUTSIDE_IP, "PATH_INFO" => "\\reindex" }
+    assert_equal 401, last_response.status
+  end
+
+  test "an htpasswd user cannot push a gem" do
+    write_htpasswd([htpasswd_line("alice", "pw-alice")])
+    basic_authorize "alice", "pw-alice"
+    post "/api/v1/gems", "not a gem", "REMOTE_ADDR" => OUTSIDE_IP, "CONTENT_TYPE" => "application/octet-stream"
+    assert_equal 401, last_response.status
+    assert_no_gems_stored
   end
 
   test "CLI clients with Basic auth skip the CSRF token" do

@@ -28,14 +28,19 @@ class GeminaboxProtectedRoutes
       return Geminabox::LoginThrottle.too_many_response(ip, seconds)
     end
 
-    # The /login form sets this for the admin account only.
-    return @app.call(env) if logged_in?(env) && !basic_only?(path)
-
+    # Admin Basic credentials come first. A match sets REMOTE_USER, which lets
+    # a CLI client skip the CSRF token even when a session cookie is present.
     return @app.call(env) if authorized?(env)
+
+    auth = Rack::Auth::Basic::Request.new(env)
+    # A failed Basic login is refused even with a session. Fail closed.
+    basic_failed = auth.provided? && auth.basic?
+    # The /login form sets the session flag for the admin account only.
+    return @app.call(env) if logged_in?(env) && !basic_only?(path) && !basic_failed
 
     # A request without credentials is a client asking for the challenge,
     # not a failed login.
-    Geminabox::LoginThrottle.record_failure(ip) if Rack::Auth::Basic::Request.new(env).provided?
+    Geminabox::LoginThrottle.record_failure(ip) if auth.provided?
     unauthorized_response
   end
 
