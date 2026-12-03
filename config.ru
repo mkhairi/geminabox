@@ -134,6 +134,16 @@ if session_secret.length < 64
   raise "SESSION_SECRET must be set to at least 64 characters. Generate one with: openssl rand -hex 64"
 end
 
+# Browsers send a Secure cookie over HTTPS only. rack-session then skips
+# the cookie unless the request is HTTPS (HTTPS=on or X-Forwarded-Proto:
+# https from the proxy), so an HTTP-only deployment must set this to false.
+secure_cookie =
+  case ENV.fetch("GEMINABOX_SECURE_COOKIE", "").strip.downcase
+  when "true", "1" then true
+  when "false", "0" then false
+  else ENV["RACK_ENV"] == "production"
+  end
+
 # Order matters.
 # 1. The session comes first, so every layer below reads the cookie.
 # 2. Rack::Protection comes before the guard. Its PathTraversal layer cleans
@@ -145,6 +155,7 @@ use Rack::Session::Cookie,
     secret: session_secret,
     same_site: :lax,
     httponly: true,
+    secure: secure_cookie,
     expire_after: 1000 # sec
 use Rack::Protection
 use GeminaboxProtectedRoutes, username: username, password: password

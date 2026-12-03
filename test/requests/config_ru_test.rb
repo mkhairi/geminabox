@@ -14,7 +14,7 @@ class ConfigRuTest < Minitest::Test
 
   CONFIG_RU = File.expand_path("../../config.ru", __dir__)
   ENV_KEYS = %w[ADMIN_USER ADMIN_PASS SESSION_SECRET GEMINABOX_DATA GEMINABOX_IP_WHITELIST
-                GEMINABOX_AUTH_MAX_FAILURES].freeze
+                GEMINABOX_AUTH_MAX_FAILURES GEMINABOX_SECURE_COOKIE RACK_ENV].freeze
   OUTSIDE_IP = "198.51.100.30".freeze
 
   def setup
@@ -350,5 +350,38 @@ class ConfigRuTest < Minitest::Test
     basic_authorize "admin", "secret"
     post "/api/v1/gems", "not a gem", "REMOTE_ADDR" => OUTSIDE_IP, "CONTENT_TYPE" => "application/octet-stream"
     refute_equal 403, last_response.status
+  end
+
+  test "GEMINABOX_SECURE_COOKIE=true marks the session cookie Secure over HTTPS" do
+    ENV["GEMINABOX_SECURE_COOKIE"] = "true"
+    get "/login", {}, "REMOTE_ADDR" => OUTSIDE_IP, "HTTPS" => "on"
+    assert_match(/geminabox\.session=[^\n]*;\s*secure/i, last_response.headers["set-cookie"].to_s)
+  end
+
+  test "a Secure session cookie is not sent over plain HTTP" do
+    ENV["GEMINABOX_SECURE_COOKIE"] = "true"
+    get "/login", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    refute_match(/geminabox\.session=/, last_response.headers["set-cookie"].to_s)
+  end
+
+  test "the proxy's X-Forwarded-Proto counts as HTTPS" do
+    ENV["GEMINABOX_SECURE_COOKIE"] = "true"
+    get "/login", {}, "REMOTE_ADDR" => OUTSIDE_IP, "HTTP_X_FORWARDED_PROTO" => "https"
+    assert_match(/geminabox\.session=[^\n]*;\s*secure/i, last_response.headers["set-cookie"].to_s)
+  end
+
+  test "RACK_ENV=production defaults the cookie to Secure, and false overrides it" do
+    ENV["RACK_ENV"] = "production"
+    get "/login", {}, "REMOTE_ADDR" => OUTSIDE_IP, "HTTPS" => "on"
+    assert_match(/;\s*secure/i, last_response.headers["set-cookie"].to_s)
+
+    # rack-test builds its session once with the first app, so boot a new
+    # session for the app that reads the changed ENV.
+    ENV["GEMINABOX_SECURE_COOKIE"] = "false"
+    plain_http = Rack::Test::Session.new(boot)
+    plain_http.get "/login", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    cookie = plain_http.last_response.headers["set-cookie"].to_s
+    assert_match(/geminabox\.session=/, cookie)
+    refute_match(/;\s*secure/i, cookie)
   end
 end
