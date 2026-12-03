@@ -252,6 +252,23 @@ class ConfigRuTest < Minitest::Test
     assert last_response.redirect?
   end
 
+  test "a session idle past the limit cannot upload, even with a valid CSRF token" do
+    whitelist_outside_ip
+    log_in
+    get "/upload", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 200, last_response.status
+    token = Nokogiri::HTML(last_response.body).at_css("input[name=authenticity_token]")["value"]
+
+    Geminabox::LoginSession.stub(:now, Time.now.to_i + 1001) do
+      post "/upload",
+           { authenticity_token: token,
+             file: Rack::Test::UploadedFile.new(GemFactory.gem_file(:example), "application/octet-stream", true) },
+           "REMOTE_ADDR" => OUTSIDE_IP
+    end
+    assert_equal 401, last_response.status
+    assert_no_gems_stored
+  end
+
   test "a whitelisted IP can still browse and download" do
     inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
     whitelist_outside_ip
