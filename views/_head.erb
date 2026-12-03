@@ -1,0 +1,31 @@
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // Runs before paint, so a stored dark theme never flashes light.
+      if (localStorage.getItem("geminabox-theme") === "dark") {
+        document.documentElement.classList.add("dark");
+      }
+    </script>
+    <%# Pinned versions with SRI hashes. Recompute both hashes on each upgrade. %>
+    <link href="https://cdn.jsdelivr.net/npm/basecoat-css@1.3.0/dist/basecoat.cdn.min.css" rel="stylesheet" type="text/css" integrity="sha384-saKoQNdtRL570lHfelHpMeHSLZvokVhc+VLBPicKMDUuBbLXU/jsviUGwuHcq0K7" crossorigin="anonymous" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
+    <style type="text/tailwindcss">
+      /* Basecoat toggles dark mode with the .dark class on <html>. */
+      @custom-variant dark (&:where(.dark, .dark *));
+      /* Expose Basecoat's color tokens to Tailwind utilities. */
+      @theme inline {
+        --color-background: var(--background);
+        --color-foreground: var(--foreground);
+        --color-card: var(--card);
+        --color-card-foreground: var(--card-foreground);
+        --color-muted: var(--muted);
+        --color-muted-foreground: var(--muted-foreground);
+        --color-primary: var(--primary);
+        --color-primary-foreground: var(--primary-foreground);
+        --color-accent: var(--accent);
+        --color-border: var(--border);
+        --color-destructive: var(--destructive);
+      }
+      /* JetBrains-style fonts draw "~>" as an arrow glyph. */
+      code, pre { font-variant-ligatures: none; }
+    </style>

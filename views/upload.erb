@@ -1,24 +1,24 @@
-<section class="space-y-6">
-  <div class="text-base-content/80 text-sm">
-    <p>Choose a gem file to upload. Overwriting an existing version depends on your server settings.</p>
-  </div>
-
+<section class="mx-auto max-w-xl space-y-6">
   <% if @error %>
-    <div class="alert alert-error shadow-sm">
-      <span><%= @error %></span>
+    <div class="alert" data-variant="destructive" role="alert">
+      <h2><%= @error %></h2>
     </div>
   <% end %>
 
-  <form class="card bg-base-200 shadow-lg" method="POST" enctype="multipart/form-data">
+  <form class="card" method="POST" enctype="multipart/form-data">
     <%= csrf_tag %>
-    <div class="card-body space-y-4">
-      <label class="form-control w-full">
-        <span class="label-text font-semibold">Gem file</span>
-        <input class="file-input file-input-bordered w-full" type="file" name="file" required>
-      </label>
-      <div class="card-actions justify-end">
-        <button class="btn btn-primary" type="submit">Upload</button>
+    <header>
+      <h2>Upload a gem</h2>
+      <p>Choose a gem file to upload. Overwriting an existing version depends on your server settings.</p>
+    </header>
+    <section>
+      <div class="field">
+        <label for="upload-file">Gem file</label>
+        <input id="upload-file" type="file" name="file" required>
       </div>
-    </div>
+    </section>
+    <footer class="justify-end">
+      <button class="btn" type="submit">Upload</button>
+    </footer>
   </form>
 </section>

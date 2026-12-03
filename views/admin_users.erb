@@ -1,56 +1,58 @@
 <section class="space-y-6">
-  <header class="space-y-2">
-    <h2 class="text-3xl font-bold">Install Users</h2>
-    <p class="text-base-content/70">
+  <header class="space-y-1">
+    <h2 class="text-2xl font-semibold tracking-tight">Install Users</h2>
+    <p class="max-w-3xl text-sm text-muted-foreground">
       Install-only users can download gems and read the index with HTTP Basic auth. They cannot sign in to this UI, push, or delete. Changes apply on the next request.
     </p>
   </header>
 
   <% if @user_error %>
-    <div class="alert alert-error text-sm">
-      <span><%= h(@user_error) %></span>
+    <div class="alert" data-variant="destructive" role="alert">
+      <h2><%= h(@user_error) %></h2>
     </div>
   <% end %>
 
   <% if @created %>
-    <div class="alert alert-success text-sm">
-      <div class="space-y-2">
-        <p>User <span class="font-mono"><%= h(@created[:username]) %></span>: <%= h(@created[:action]) %>.</p>
-        <% if @created[:password] %>
+    <div class="alert" role="status">
+      <h2>User <span class="font-mono"><%= h(@created[:username]) %></span>: <%= h(@created[:action]) %>.</h2>
+      <% if @created[:password] %>
+        <section class="space-y-2">
           <p>Password, shown once. Copy it now:</p>
-          <pre class="rounded-box bg-base-100 p-2 font-mono" data-new-password><%= h(@created[:password]) %></pre>
+          <pre class="overflow-x-auto rounded-lg bg-muted p-2 font-mono text-foreground" data-new-password><%= h(@created[:password]) %></pre>
           <p class="text-xs">Client setup:</p>
-          <pre class="rounded-box bg-base-100 p-2 font-mono text-xs">bundle config set --global <%= h(URI(url("/")).host) %> <%= h(@created[:username]) %>:<%= h(@created[:password]) %></pre>
-        <% end %>
-      </div>
+          <pre class="overflow-x-auto rounded-lg bg-muted p-2 font-mono text-xs text-foreground">bundle config set --global <%= h(URI(url("/")).host) %> <%= h(@created[:username]) %>:<%= h(@created[:password]) %></pre>
+        </section>
+      <% end %>
     </div>
   <% end %>
 
-  <div class="card bg-base-200 shadow-lg">
-    <div class="card-body space-y-4">
-      <h3 class="card-title text-xl">Add user</h3>
-      <form class="flex flex-col gap-3 sm:flex-row" method="post" action="<%= url("/admin/users") %>">
+  <div class="card">
+    <header>
+      <h3>Add user</h3>
+    </header>
+    <section>
+      <form class="flex flex-col gap-3 sm:flex-row sm:items-end" method="post" action="<%= url("/admin/users") %>">
         <%= csrf_tag %>
-        <label class="form-control w-full sm:w-auto flex-1">
-          <span class="label-text font-semibold">Username</span>
-          <input class="input input-bordered w-full" type="text" name="username" pattern="[A-Za-z0-9._\-]{1,64}" placeholder="e.g. alice" required />
-        </label>
-        <label class="form-control w-full sm:w-auto flex-1">
-          <span class="label-text font-semibold">Password (optional)</span>
-          <input class="input input-bordered w-full" type="password" name="password" minlength="<%= Geminabox::Htpasswd::MIN_PASSWORD_LENGTH %>" autocomplete="new-password" placeholder="Leave empty to generate" />
-        </label>
-        <div class="flex items-end">
-          <button class="btn btn-primary" type="submit">Add</button>
+        <div class="field flex-1">
+          <label for="user-username">Username</label>
+          <input id="user-username" type="text" name="username" pattern="[A-Za-z0-9._\-]{1,64}" placeholder="e.g. alice" required />
         </div>
+        <div class="field flex-1">
+          <label for="user-password">Password (optional)</label>
+          <input id="user-password" type="password" name="password" minlength="<%= Geminabox::Htpasswd::MIN_PASSWORD_LENGTH %>" autocomplete="new-password" placeholder="Leave empty to generate" />
+        </div>
+        <button class="btn" type="submit">Add</button>
       </form>
-    </div>
+    </section>
   </div>
 
-  <div class="card bg-base-200 shadow-lg">
-    <div class="card-body space-y-4">
-      <h3 class="card-title text-xl">Users</h3>
+  <div class="card">
+    <header>
+      <h3>Users</h3>
+    </header>
+    <section>
       <% if @users.any? %>
-        <div class="overflow-x-auto">
+        <div class="table-container">
           <table class="table">
             <thead>
               <tr>
@@ -61,18 +63,18 @@
             <tbody>
               <% @users.each do |name| %>
                 <tr>
-                  <td class="font-mono text-sm"><%= h(name) %></td>
+                  <td class="font-mono"><%= h(name) %></td>
                   <td class="text-right">
                     <div class="flex justify-end gap-2">
                       <form method="post" action="<%= url("/admin/users/reset") %>">
                         <%= csrf_tag %>
                         <input type="hidden" name="username" value="<%= h(name) %>" />
-                        <button class="btn btn-sm btn-outline" type="submit">Reset password</button>
+                        <button class="btn" data-variant="outline" data-size="sm" type="submit">Reset password</button>
                       </form>
                       <form class="remove-user-form" method="post" action="<%= url("/admin/users/delete") %>" data-entry="<%= h(name) %>">
                         <%= csrf_tag %>
                         <input type="hidden" name="username" value="<%= h(name) %>" />
-                        <button class="btn btn-sm btn-error" type="submit">Remove</button>
+                        <button class="btn" data-variant="destructive" data-size="sm" type="submit">Remove</button>
                       </form>
                     </div>
                   </td>
@@ -82,18 +84,13 @@
           </table>
         </div>
       <% else %>
-        <div class="alert alert-info">
-          <span>No install users yet.</span>
-        </div>
+        <p class="text-muted-foreground">No install users yet.</p>
       <% end %>
-    </div>
+    </section>
+    <footer class="flex-col items-start gap-1 border-t border-border pt-4 text-xs text-muted-foreground">
+      <p>Users are stored at <code class="font-mono"><%= h(@htpasswd_path) %></code>, as bcrypt hashes.</p>
+      <p>You can also edit the file with <code class="font-mono">htpasswd -B</code>. Only bcrypt entries work.</p>
+    </footer>
   </div>
 
-  <footer class="flex flex-wrap items-center justify-between gap-4 text-sm text-base-content/70">
-    <a class="btn btn-ghost" href="<%= url("/") %>">← Back to index</a>
-    <div class="space-y-1">
-      <p>Users are stored at <code><%= h(@htpasswd_path) %></code>, as bcrypt hashes.</p>
-      <p>You can also edit the file with <code>htpasswd -B</code>. Only bcrypt entries work.</p>
-    </div>
-  </footer>
 </section>

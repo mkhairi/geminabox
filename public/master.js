@@ -35,7 +35,7 @@
 
   function openDialog(form) {
     var text = confirmationText(form);
-    dialog.querySelector("h3").textContent = text.title;
+    dialog.querySelector("h2").textContent = text.title;
     dialog.querySelector("p").textContent = text.body;
     dialog.showModal();
 
@@ -131,6 +131,27 @@
       );
     }
   );
+
+  // Hides gem cards whose name does not contain the filter text.
+  var filter = document.getElementById("gem-filter");
+  if (filter) {
+    var cards = document.querySelectorAll("li.gem-card[data-gem-name]");
+    var empty = document.getElementById("gem-filter-empty");
+    filter.addEventListener(
+      "input",
+      function () {
+        var query = filter.value.trim().toLowerCase();
+        var visible = 0;
+        [].forEach.call(cards, function (card) {
+          var match = card.getAttribute("data-gem-name").toLowerCase().indexOf(query) !== -1;
+          card.hidden = !match;
+          if (match) visible++;
+        });
+        if (empty) empty.classList.toggle("hidden", visible > 0);
+      },
+      false
+    );
+  }
 
   [].forEach.call(
     document.querySelectorAll("form.remove-ip-form"),

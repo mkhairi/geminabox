@@ -1,98 +1,63 @@
 <% total_gems = @gems.by_name.size %>
 <% total_releases = @gems.count %>
 
-<section class="space-y-6 text-left">
-  <div class="hero rounded-2xl bg-gradient-to-br from-primary/10 via-secondary/5 to-base-200">
-    <div class="hero-content flex-col items-start gap-8 lg:flex-row">
-      <div class="max-w-xl space-y-4">
-        <h2 class="text-3xl font-bold leading-tight md:text-4xl">Manage your private gems library with confidence.</h2>
-        <p class="text-base-content/70">
-          Browse recent releases, download any version, and keep your team’s RubyGems in one secure place. Need setup instructions? Head over to the guide for CLI walkthroughs and automation tips.
-        </p>
-        <div class="flex flex-wrap gap-3">
-          <a class="btn btn-primary" href="<%= url("/guide") %>">View Guide</a>
-          <% if @allow_upload %>
-            <a class="btn btn-outline" href="<%= url("/upload") %>">Upload Gem</a>
-          <% end %>
-        </div>
-      </div>
-      <div class="stats stats-vertical shadow">
-        <div class="stat">
-          <div class="stat-title">Published gems</div>
-          <div class="stat-value text-primary"><%= total_gems %></div>
-          <div class="stat-desc">Total unique packages</div>
-        </div>
-        <div class="stat">
-          <div class="stat-title">Releases indexed</div>
-          <div class="stat-value text-secondary"><%= total_releases %></div>
-          <div class="stat-desc">All versions available</div>
-        </div>
-      </div>
-    </div>
+<header class="flex flex-wrap items-end justify-between gap-4">
+  <div class="space-y-1">
+    <h2 class="text-2xl font-semibold tracking-tight">Gems</h2>
+    <p class="text-sm text-muted-foreground">
+      <span class="font-medium text-foreground tabular-nums"><%= total_gems %></span> <%= total_gems == 1 ? "gem" : "gems" %>,
+      <span class="font-medium text-foreground tabular-nums"><%= total_releases %></span> <%= total_releases == 1 ? "release" : "releases" %>.
+      Copy a line into your Gemfile, or download any version.
+    </p>
   </div>
-</section>
+  <div class="flex flex-wrap gap-2">
+    <a class="btn" data-variant="outline" href="<%= url("/guide") %>">Setup guide</a>
+    <% if @allow_upload %>
+      <a class="btn" href="<%= url("/upload") %>">Upload gem</a>
+    <% end %>
+  </div>
+</header>
 
 <% if @gems.any? %>
-  <div class="mt-10 rounded-box border border-base-300 bg-base-100 p-4 text-sm text-base-content/70">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <span class="font-semibold uppercase tracking-[0.3em] text-xs text-base-content/60">Browse by name</span>
-      <div class="flex flex-wrap gap-2 text-sm font-semibold">
+  <div class="card py-4">
+    <section class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="relative w-full lg:max-w-xs">
+        <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        <input id="gem-filter" class="input pl-8" type="search" placeholder="Filter gems by name" aria-label="Filter gems by name" autocomplete="off" />
+      </div>
+      <nav class="flex flex-wrap gap-0.5" aria-label="Browse by name">
         <% ("a".."z").each do |letter| %>
           <% if @index_gems.include?(letter) %>
-            <a class="btn btn-ghost btn-xs uppercase" href="#jump_<%= letter %>"><%= letter %></a>
+            <a class="btn uppercase" data-variant="ghost" data-size="icon-xs" href="#jump_<%= letter %>"><%= letter %></a>
           <% else %>
-            <span class="btn btn-ghost btn-xs disabled opacity-30 uppercase"><%= letter %></span>
+            <span class="btn uppercase opacity-30" data-variant="ghost" data-size="icon-xs" aria-disabled="true"><%= letter %></span>
           <% end %>
         <% end %>
-      </div>
-    </div>
+      </nav>
+    </section>
   </div>
 
-  <ul class="gemlist mt-8 grid gap-6">
+  <ul class="gemlist grid gap-4">
     <% @gems.by_name do |name, versions| %>
-      <li <%= %{id="jump_#{name[0..0].downcase}"} if @index_gems.delete(name[0..0].downcase) %> class="gem-card card bg-base-200 shadow-lg">
-        <div class="card-body space-y-4">
-          <header class="card-header flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" id="gem_<%= h(name) %>">
-            <div>
-              <h2 class="card-title text-2xl"><%= h(name) %><a class="permalink link link-hover text-base-content/40" href="#gem_<%= h(name) %>" title="Permalink to <%= h(name) %>" aria-label="Permalink to <%= h(name) %>"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"></path><path d="M15 7h2a5 5 0 1 1 0 10h-2"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a></h2>
-              <p class="text-sm text-base-content/60">Latest release <%= h(versions.newest.number) %></p>
-            </div>
-            <span class="badge badge-outline badge-lg">
-              <%= h(versions.count == 1 ? versions.first.number : "#{versions.oldest.number} – #{versions.newest.number}") %>
-            </span>
-          </header>
-
-          <div class="space-y-3">
-            <% versions.each.reverse_each.first(5).each do |version| %>
-              <%= erb :_version_row, layout: false, locals: { version: version } %>
-            <% end %>
-          </div>
-
-          <% if versions.count > 5 %>
-            <div>
-              <a class="link link-primary" href="<%= h(url("/gems/#{name}")) %>">Older versions...</a>
-            </div>
-          <% end %>
-
-          <div class="rounded-box border border-dashed border-base-300 bg-base-100/70 p-4 text-sm leading-relaxed">
-            <% newest_gem = versions.newest %>
-            <% if spec = spec_for(name, newest_gem.number, newest_gem.platform) %>
-              <p><%= h(spec.description) %></p>
-              <p class="mt-2 text-base-content/70">
-                — <%= spec.authors.map do |author|
-                  "<a class='link link-secondary' href='#{href(spec.homepage)}'>#{h(author)}</a>"
-                end.join(', ') %>
-              </p>
-            <% else %>
-              <p class="text-base-content/60">No description available.</p>
-            <% end %>
-          </div>
-        </div>
-      </li>
+      <% jump = @index_gems.delete(name[0..0].downcase) ? %{id="jump_#{name[0..0].downcase}"} : "" %>
+      <%= erb :_gem_card, layout: false, locals: { name: name, versions: versions, limit: 5, tag: "li", attrs: jump } %>
     <% end %>
   </ul>
+  <p id="gem-filter-empty" class="hidden py-8 text-center text-sm text-muted-foreground">No gems match this filter.</p>
 <% else %>
-  <div class="alert alert-warning">
-    <span>No gems uploaded yet. Get started by visiting the guide or uploading your first gem.</span>
+  <div class="card">
+    <section class="flex flex-col items-center gap-3 py-10 text-center">
+      <span class="inline-flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="size-5"><path d="M12 3 3 9l9 12 9-12-9-6Z" stroke-width="1.5" stroke-linejoin="round"></path><path d="M12 3 9 9l3 12m0-12 3-6" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+      </span>
+      <h3 class="font-medium">No gems uploaded yet</h3>
+      <p class="max-w-sm text-sm text-muted-foreground">Read the guide to set up the CLI, or upload your first gem.</p>
+      <div class="flex gap-2">
+        <a class="btn" data-variant="outline" href="<%= url("/guide") %>">Setup guide</a>
+        <% if @allow_upload %>
+          <a class="btn" href="<%= url("/upload") %>">Upload gem</a>
+        <% end %>
+      </div>
+    </section>
   </div>
 <% end %>

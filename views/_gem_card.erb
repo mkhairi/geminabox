@@ -1,0 +1,37 @@
+<%# locals: name, versions, limit (nil shows every version), tag ("li" or "section"), attrs (extra HTML attributes, pre-escaped) %>
+<% newest = versions.newest %>
+<% spec = spec_for(name, newest.number, newest.platform) %>
+<% shown = versions.each.reverse_each.to_a %>
+<% shown = shown.first(limit) if limit %>
+<<%= tag %> <%= attrs %> class="gem-card card" data-gem-name="<%= h(name) %>">
+  <header class="card-header" id="gem_<%= h(name) %>">
+    <h2 class="flex items-center gap-2 text-lg">
+      <a class="hover:underline underline-offset-4" href="<%= h(url("/gems/#{name}")) %>"><%= h(name) %></a>
+      <a class="permalink text-muted-foreground hover:text-foreground" href="#gem_<%= h(name) %>" title="Permalink to <%= h(name) %>" aria-label="Permalink to <%= h(name) %>"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"></path><path d="M15 7h2a5 5 0 1 1 0 10h-2"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></a>
+    </h2>
+    <p class="line-clamp-2"><%= spec ? h(spec.description) : "No description available." %></p>
+    <span class="card-action badge" data-variant="outline">
+      <%= h(versions.count == 1 ? versions.first.number : "#{versions.oldest.number} – #{versions.newest.number}") %>
+    </span>
+  </header>
+
+  <section>
+    <div class="divide-y divide-border rounded-lg border border-border">
+      <% shown.each do |version| %>
+        <%= erb :_version_row, layout: false, locals: { version: version } %>
+      <% end %>
+    </div>
+  </section>
+
+  <footer class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+    <span>
+      Latest release <span class="font-medium text-foreground"><%= h(newest.number) %></span>
+      <% if spec && spec.authors.any? %>
+        · by <%= spec.authors.map { |author| "<a class='underline underline-offset-4 hover:text-foreground' href='#{href(spec.homepage)}'>#{h(author)}</a>" }.join(', ') %>
+      <% end %>
+    </span>
+    <% if limit && versions.count > limit %>
+      <a class="btn" data-variant="link" data-size="sm" href="<%= h(url("/gems/#{name}")) %>">Older versions...</a>
+    <% end %>
+  </footer>
+</<%= tag %>>

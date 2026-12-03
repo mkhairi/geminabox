@@ -24,3 +24,6 @@ test/fixtures/fake_home_path/.cache/
 
 # Local agent guide. Never commit it.
 AGENTS.md
+
+# Browser screenshots and logs from the Playwright MCP server.
+.playwright-mcp/

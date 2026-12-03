@@ -1,52 +1,51 @@
 <section class="space-y-6">
-  <header class="space-y-2">
-    <h2 class="text-3xl font-bold">IP Access Control</h2>
-    <p class="text-base-content/70">
-      Manage IP addresses and CIDR ranges that can browse and download gems without login. Upload, delete, yank, and reindex still need the admin account. Entries here persist to <code>config/ip_whitelist.yml</code>.
+  <header class="space-y-1">
+    <h2 class="text-2xl font-semibold tracking-tight">IP Access Control</h2>
+    <p class="max-w-3xl text-sm text-muted-foreground">
+      Manage IP addresses and CIDR ranges that can browse and download gems without login. Upload, delete, yank, and reindex still need the admin account. Entries here persist to <code class="font-mono">config/ip_whitelist.yml</code>.
     </p>
   </header>
 
-  <div class="card bg-base-200 shadow-lg">
-    <div class="card-body space-y-4">
-      <h3 class="card-title text-xl">Add IP or CIDR</h3>
+  <div class="card">
+    <header>
+      <h3>Add IP or CIDR</h3>
+    </header>
+    <section class="space-y-4">
       <% if @ip_error %>
-        <div class="alert alert-error text-sm">
-          <span><%= h(@ip_error) %></span>
+        <div class="alert" data-variant="destructive" role="alert">
+          <h2><%= h(@ip_error) %></h2>
         </div>
       <% end %>
-      <form class="flex flex-col gap-3 sm:flex-row" method="post" action="<%= url("/admin/ips") %>">
+      <form class="flex flex-col gap-3 sm:flex-row sm:items-end" method="post" action="<%= url("/admin/ips") %>">
         <%= csrf_tag %>
-        <label class="form-control w-full sm:w-auto flex-1">
-          <span class="label-text font-semibold">IP address or range</span>
-          <input class="input input-bordered w-full" type="text" name="entry" placeholder="e.g. 192.168.1.5 or 10.0.0.0/8" required />
-        </label>
-        <div class="flex items-end">
-          <button class="btn btn-primary" type="submit">Add</button>
+        <div class="field flex-1">
+          <label for="ip-entry">IP address or range</label>
+          <input id="ip-entry" type="text" name="entry" placeholder="e.g. 192.168.1.5 or 10.0.0.0/8" required />
         </div>
+        <button class="btn" type="submit">Add</button>
       </form>
       <% if @env_ip_whitelist.any? %>
-        <div class="alert alert-info text-sm">
-          <div>
-            <span class="font-semibold">Environment whitelist:</span>
-            <span class="font-mono"><%= h(@env_ip_whitelist.join(", ")) %></span>
-          </div>
-          <div class="text-xs text-base-content/60">
-            These entries come from <code>GEMINABOX_IP_WHITELIST</code> and cannot be edited here.
-          </div>
+        <div class="alert">
+          <h2>Environment whitelist: <span class="font-mono font-normal"><%= h(@env_ip_whitelist.join(", ")) %></span></h2>
+          <section>
+            These entries come from <code class="font-mono">GEMINABOX_IP_WHITELIST</code> and cannot be edited here.
+          </section>
         </div>
       <% else %>
-        <p class="text-xs text-base-content/60">
-          Environment entries from <code>GEMINABOX_IP_WHITELIST</code> are applied automatically and cannot be edited here.
+        <p class="text-xs text-muted-foreground">
+          Environment entries from <code class="font-mono">GEMINABOX_IP_WHITELIST</code> are applied automatically and cannot be edited here.
         </p>
       <% end %>
-    </div>
+    </section>
   </div>
 
-  <div class="card bg-base-200 shadow-lg">
-    <div class="card-body space-y-4">
-      <h3 class="card-title text-xl">Whitelisted entries</h3>
+  <div class="card">
+    <header>
+      <h3>Whitelisted entries</h3>
+    </header>
+    <section>
       <% if @ip_whitelist.any? %>
-        <div class="overflow-x-auto">
+        <div class="table-container">
           <table class="table">
             <thead>
               <tr>
@@ -57,12 +56,12 @@
             <tbody>
               <% @ip_whitelist.each do |entry| %>
                 <tr>
-                  <td class="font-mono text-sm"><%= h(entry) %></td>
+                  <td class="font-mono"><%= h(entry) %></td>
                   <td class="text-right">
-                    <form class="remove-ip-form" method="post" action="<%= url("/admin/ips/delete") %>" data-entry="<%= h(entry) %>">
+                    <form class="remove-ip-form inline-block" method="post" action="<%= url("/admin/ips/delete") %>" data-entry="<%= h(entry) %>">
                       <%= csrf_tag %>
                       <input type="hidden" name="entry" value="<%= h(entry) %>" />
-                      <button class="btn btn-sm btn-error" type="submit">Delete</button>
+                      <button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete</button>
                     </form>
                   </td>
                 </tr>
@@ -71,25 +70,14 @@
           </table>
         </div>
       <% else %>
-        <div class="alert alert-info">
-          <span>No persistent IP entries yet.</span>
-        </div>
+        <p class="text-muted-foreground">No persistent IP entries yet.</p>
       <% end %>
-    </div>
+    </section>
+    <footer class="flex-col items-start gap-1 border-t border-border pt-4 text-xs text-muted-foreground">
+      <p>Persistent entries are stored at <code class="font-mono"><%= h(File.join(Geminabox.data, 'config', 'ip_whitelist.yml')) %></code>.</p>
+      <p>To manage via environment, set <code class="font-mono">GEMINABOX_IP_WHITELIST</code> with comma-separated IPs or CIDR ranges.</p>
+      <p>Behind a reverse proxy, set <code class="font-mono">GEMINABOX_TRUSTED_PROXIES</code> to the proxy's IPs or CIDR ranges. Without it, requests through the proxy cannot skip login by IP, and the server log names the proxy address to set.</p>
+    </footer>
   </div>
 
-  <footer class="flex flex-wrap items-center justify-between gap-4 text-sm text-base-content/70">
-    <a class="btn btn-ghost" href="<%= url("/") %>">← Back to index</a>
-    <div class="space-y-1">
-      <p>
-        Persistent entries are stored at <code><%= h(File.join(Geminabox.data, 'config', 'ip_whitelist.yml')) %></code>.
-      </p>
-      <p>
-        To manage via environment, set <code>GEMINABOX_IP_WHITELIST</code> with comma-separated IPs or CIDR ranges.
-      </p>
-      <p>
-        Behind a reverse proxy, set <code>GEMINABOX_TRUSTED_PROXIES</code> to the proxy's IPs or CIDR ranges. Without it, requests through the proxy cannot skip login by IP, and the server log names the proxy address to set.
-      </p>
-    </div>
-  </footer>
 </section>
