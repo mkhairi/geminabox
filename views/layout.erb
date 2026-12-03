@@ -5,10 +5,10 @@
 <%= erb :_head, layout: false %>
     <link href="<%= url "/atom.xml", false %>" type="application/atom+xml" rel="alternate" title="Atom Feed">
   </head>
-  <body class="min-h-screen bg-muted/40 text-foreground flex flex-col">
+  <body class="page-bg min-h-screen text-foreground flex flex-col">
     <nav class="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <a href="<%= url("/") %>" class="flex items-center gap-3">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <a href="<%= url("/") %>" class="flex min-w-0 items-center gap-3">
           <span class="inline-flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="size-5">
               <path d="M12 3L3 9l9 12 9-12-9-6Z" stroke-width="1.5" stroke-linejoin="round"></path>
@@ -18,26 +18,72 @@
           <div>
             <%# Upstream tests match the bare <h1>Gem in a Box</h1>. Style the wrapper. %>
             <div class="text-base font-semibold leading-tight"><h1>Gem in a Box</h1></div>
-            <p class="text-xs text-muted-foreground">Your private RubyGems host</p>
+            <p class="hidden text-xs text-muted-foreground sm:block">Your private RubyGems host</p>
           </div>
         </a>
-        <div class="flex flex-wrap items-center gap-2">
+        <% logged_in_now = defined?(logged_in?) && logged_in? %>
+        <% nav_links = [["/", "Gems"], ["/guide", "Guide"]] %>
+        <% settings_links = [["/admin/ips", "IP Access", "IPs and CIDR ranges that skip login"], ["/admin/users", "Users", "Install-only htpasswd users"]] %>
+        <% in_settings = settings_links.any? { |path, _| request.path_info == path } %>
+        <div class="flex items-center gap-1 sm:gap-2">
+          <% if logged_in_now %>
+            <div class="hidden items-center gap-1 md:flex">
+              <% nav_links.each do |path, label| %>
+                <% current = request.path_info == path %>
+                <a class="btn" data-variant="<%= current ? "secondary" : "ghost" %>" data-size="sm" href="<%= url(path) %>"<%= ' aria-current="page"' if current %>><%= label %></a>
+              <% end %>
+              <details class="nav-menu relative">
+                <summary class="btn list-none gap-1" data-variant="<%= in_settings ? "secondary" : "ghost" %>" data-size="sm">
+                  Settings
+                  <svg class="size-3.5 opacity-60" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+                </summary>
+                <div class="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+                  <% settings_links.each do |path, label, hint| %>
+                    <% current = request.path_info == path %>
+                    <a class="flex w-full flex-col rounded-md px-3 py-2 text-sm hover:bg-accent <%= "bg-accent" if current %>" href="<%= url(path) %>"<%= ' aria-current="page"' if current %>>
+                      <span class="font-medium"><%= label %></span>
+                      <span class="text-xs text-muted-foreground"><%= hint %></span>
+                    </a>
+                  <% end %>
+                </div>
+              </details>
+            </div>
+          <% end %>
           <button type="button" id="theme-toggle" class="btn" data-variant="ghost" data-size="icon-sm" title="Toggle dark mode" aria-label="Toggle dark mode">
             <svg class="hidden dark:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
             <svg class="dark:hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
           </button>
-          <% if defined?(logged_in?) && logged_in? %>
-            <% [["/", "Gems"], ["/guide", "Guide"], ["/admin/ips", "IP Access"], ["/admin/users", "Users"]].each do |path, label| %>
-              <% current = request.path_info == path %>
-              <a class="btn" data-variant="<%= current ? "secondary" : "ghost" %>" data-size="sm" href="<%= url(path) %>"<%= ' aria-current="page"' if current %>><%= label %></a>
-            <% end %>
+          <% if logged_in_now %>
             <% if (defined?(allow_upload?) && allow_upload?) || @allow_upload %>
               <a class="btn" data-size="sm" href="<%= url("/upload") %>">Upload</a>
             <% end %>
-            <form method="post" action="<%= url("/logout") %>">
+            <form class="hidden md:block" method="post" action="<%= url("/logout") %>">
               <%= csrf_tag %>
               <button class="btn" data-variant="outline" data-size="sm" type="submit">Log out</button>
             </form>
+            <%# Below md the links collapse into a native disclosure menu. No JS needed. %>
+            <details class="nav-menu relative md:hidden">
+              <summary class="btn list-none" data-variant="outline" data-size="icon-sm" aria-label="Open menu" title="Menu">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+              </summary>
+              <div class="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+                <% nav_links.each do |path, label| %>
+                  <% current = request.path_info == path %>
+                  <a class="flex w-full items-center rounded-md px-3 py-2 text-sm hover:bg-accent <%= "bg-accent font-medium" if current %>" href="<%= url(path) %>"<%= ' aria-current="page"' if current %>><%= label %></a>
+                <% end %>
+                <div class="my-1 h-px bg-border"></div>
+                <p class="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">Settings</p>
+                <% settings_links.each do |path, label, _hint| %>
+                  <% current = request.path_info == path %>
+                  <a class="flex w-full items-center rounded-md px-3 py-2 text-sm hover:bg-accent <%= "bg-accent font-medium" if current %>" href="<%= url(path) %>"<%= ' aria-current="page"' if current %>><%= label %></a>
+                <% end %>
+                <div class="my-1 h-px bg-border"></div>
+                <form method="post" action="<%= url("/logout") %>">
+                  <%= csrf_tag %>
+                  <button class="flex w-full items-center rounded-md px-3 py-2 text-left text-sm hover:bg-accent" type="submit">Log out</button>
+                </form>
+              </div>
+            </details>
           <% else %>
             <a class="btn" data-size="sm" href="<%= url("/login") %>">Sign in</a>
           <% end %>
@@ -45,27 +91,45 @@
       </div>
     </nav>
 
-    <div class="flex-1 pt-8">
+    <div class="flex-1 pt-6 sm:pt-8">
       <div class="mx-auto max-w-6xl px-4 pb-16">
         <main class="space-y-6">
           <%= yield %>
         </main>
       </div>
     </div>
-    <footer class="border-t border-border bg-background py-6">
-      <div class="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 text-sm text-muted-foreground sm:flex-row sm:items-center">
-        <div class="flex flex-col gap-1">
-          <span>© <%= Time.now.year %> Gem in a Box</span>
-          <% if defined?(logged_in?) && logged_in? %>
-            <span class="text-xs">Signed in as <%= h(current_user) %></span>
-          <% end %>
-          <% if request && (ip = client_ip) && !ip.empty? %>
-            <span class="text-xs">Your IP: <%= h(ip) %></span>
-          <% end %>
+    <footer class="border-t border-border bg-background/70 backdrop-blur">
+      <div class="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-[1fr_auto] sm:items-start">
+        <div class="space-y-2">
+          <a href="<%= url("/") %>" class="inline-flex items-center gap-2 font-semibold">
+            <span class="inline-flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="size-4"><path d="M12 3L3 9l9 12 9-12-9-6Z" stroke-width="1.5" stroke-linejoin="round"></path><path d="M12 3 9 9l3 12m0-12 3-6" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+            </span>
+            Gem in a Box
+          </a>
+          <p class="max-w-sm text-sm text-muted-foreground">Private RubyGems host for your team's internal gems.</p>
         </div>
-        <div class="flex items-center gap-1">
-          <a class="btn" data-variant="link" data-size="sm" href="<%= url("/guide") %>">Guide</a>
-          <a class="btn" data-variant="link" data-size="sm" href="https://github.com/geminabox/geminabox" target="_blank" rel="noopener">Project Docs</a>
+        <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground" aria-label="Footer">
+          <a class="hover:text-foreground" href="<%= url("/") %>">Gems</a>
+          <a class="hover:text-foreground" href="<%= url("/guide") %>">Guide</a>
+          <a class="hover:text-foreground" href="<%= url("/atom.xml", false) %>">Atom feed</a>
+          <a class="hover:text-foreground" href="https://github.com/geminabox/geminabox" target="_blank" rel="noopener">Project Docs</a>
+        </nav>
+      </div>
+      <div class="border-t border-border">
+        <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span>© <%= Time.now.year %> Gem in a Box</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <% if defined?(logged_in?) && logged_in? %>
+              <span class="badge gap-1.5" data-variant="outline">
+                <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                Signed in as <%= h(current_user) %>
+              </span>
+            <% end %>
+            <% if request && (ip = client_ip) && !ip.empty? %>
+              <span class="badge" data-variant="outline">Your IP: <span class="font-mono"><%= h(ip) %></span></span>
+            <% end %>
+          </div>
         </div>
       </div>
     </footer>
@@ -89,6 +153,17 @@
         const STORAGE_KEY = "geminabox-theme";
         const root = document.documentElement;
         const toggle = document.getElementById("theme-toggle");
+
+        // Close nav menus on a click outside them or on Escape.
+        const menus = document.querySelectorAll("details.nav-menu");
+        document.addEventListener("click", (event) => {
+          menus.forEach((menu) => {
+            if (menu.open && !menu.contains(event.target)) menu.open = false;
+          });
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") menus.forEach((menu) => { menu.open = false; });
+        });
 
         if (toggle) {
           toggle.addEventListener("click", () => {

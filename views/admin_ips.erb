@@ -25,11 +25,9 @@
         <button class="btn" type="submit">Add</button>
       </form>
       <% if @env_ip_whitelist.any? %>
-        <div class="alert">
-          <h2>Environment whitelist: <span class="font-mono font-normal"><%= h(@env_ip_whitelist.join(", ")) %></span></h2>
-          <section>
-            These entries come from <code class="font-mono">GEMINABOX_IP_WHITELIST</code> and cannot be edited here.
-          </section>
+        <div class="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+          <p><span class="font-medium">Environment whitelist:</span> <span class="font-mono"><%= h(@env_ip_whitelist.join(", ")) %></span></p>
+          <p class="mt-1 text-xs text-muted-foreground">These entries come from <code class="font-mono">GEMINABOX_IP_WHITELIST</code> and cannot be edited here.</p>
         </div>
       <% else %>
         <p class="text-xs text-muted-foreground">

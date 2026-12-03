@@ -23,9 +23,35 @@
         --color-primary: var(--primary);
         --color-primary-foreground: var(--primary-foreground);
         --color-accent: var(--accent);
+        --color-accent-foreground: var(--accent-foreground);
+        --color-popover: var(--popover);
+        --color-popover-foreground: var(--popover-foreground);
         --color-border: var(--border);
         --color-destructive: var(--destructive);
       }
       /* JetBrains-style fonts draw "~>" as an arrow glyph. */
       code, pre { font-variant-ligatures: none; }
+      .nav-menu > summary::-webkit-details-marker { display: none; }
+
+      /* Page backdrop: a ruby glow at the top over a dot grid that fades out.
+         Both layers sit behind content. Cards keep their own opaque fill. */
+      :root { --brand: oklch(0.6 0.2 20); --brand-glow: 18%; --dot: 16%; }
+      .dark { --brand-glow: 22%; --dot: 12%; }
+      .page-bg { background-color: var(--background); isolation: isolate; }
+      .page-bg::before,
+      .page-bg::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+      }
+      .page-bg::before {
+        background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) var(--dot), transparent) 1px, transparent 0);
+        background-size: 22px 22px;
+        mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 20%, transparent 100%);
+      }
+      .page-bg::after {
+        background: radial-gradient(64rem 32rem at 50% -6rem, color-mix(in oklab, var(--brand) var(--brand-glow), transparent), transparent 70%);
+      }
     </style>
