@@ -1,5 +1,6 @@
 require_relative '../test_helper'
 require 'minitest'
+require 'minitest/mock'
 require 'rack/test'
 require 'rack/builder'
 require 'nokogiri'
@@ -150,6 +151,96 @@ class ConfigRuTest < Minitest::Test
     get "/upload", {}, "REMOTE_ADDR" => OUTSIDE_IP
     assert_equal 401, last_response.status
     assert_equal 'Basic realm="Restricted Area"', last_response.headers["www-authenticate"]
+  end
+
+  def gem_file_path
+    File.join(Geminabox.data, "gems", "foo-1.2.3.gem")
+  end
+
+  def whitelist_outside_ip
+    ENV["GEMINABOX_IP_WHITELIST"] = OUTSIDE_IP
+  end
+
+  def refuse_reindex(&block)
+    Geminabox::Server.stub(:reindex, ->(*) { flunk "reindex ran" }, &block)
+  end
+
+  def assert_no_gems_stored
+    assert_empty Dir.glob(File.join(Geminabox.data, "gems", "*.gem"))
+  end
+
+  test "a whitelisted IP cannot reindex with HEAD" do
+    whitelist_outside_ip
+    refuse_reindex { head "/reindex", {}, "REMOTE_ADDR" => OUTSIDE_IP }
+    assert_equal 401, last_response.status
+  end
+
+  test "a whitelisted IP cannot reindex through a percent-encoded path" do
+    whitelist_outside_ip
+    refuse_reindex { get "/%72eindex", {}, "REMOTE_ADDR" => OUTSIDE_IP }
+    assert_equal 401, last_response.status
+  end
+
+  test "a whitelisted IP cannot delete a gem through a percent-encoded path" do
+    inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
+    whitelist_outside_ip
+    header "Authorization", "x"
+    delete "/gems/foo-1.2.3%2Egem", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status
+    assert File.exist?(gem_file_path)
+  end
+
+  test "a whitelisted IP cannot upload through a percent-encoded path" do
+    whitelist_outside_ip
+    header "Authorization", "x"
+    post "/%75pload", "not a gem", "REMOTE_ADDR" => OUTSIDE_IP, "CONTENT_TYPE" => "application/octet-stream"
+    assert_equal 401, last_response.status
+    assert_no_gems_stored
+  end
+
+  test "a whitelisted IP cannot push through a percent-encoded path" do
+    whitelist_outside_ip
+    header "Authorization", "x"
+    post "/api/v1/%67ems", "not a gem", "REMOTE_ADDR" => OUTSIDE_IP, "CONTENT_TYPE" => "application/octet-stream"
+    assert_equal 401, last_response.status
+    assert_no_gems_stored
+  end
+
+  test "a whitelisted IP cannot yank through a percent-encoded path" do
+    inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
+    whitelist_outside_ip
+    header "Authorization", "x"
+    delete "/api/v1/gems/%79ank", { gem_name: "foo", version: "1.2.3" }, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 401, last_response.status
+    assert File.exist?(gem_file_path)
+  end
+
+  test "a logged-in admin's delete with a junk Authorization header and no CSRF token is refused" do
+    inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
+    log_in
+    header "Authorization", "x"
+    post "/gems/foo-1.2.3.gem", { _method: "DELETE" }, "REMOTE_ADDR" => OUTSIDE_IP
+    assert_equal 403, last_response.status
+    assert File.exist?(gem_file_path)
+  end
+
+  test "reindex needs admin Basic auth, and a session alone is refused" do
+    log_in
+    refuse_reindex { get "/reindex", {}, "REMOTE_ADDR" => OUTSIDE_IP }
+    assert_equal 401, last_response.status
+
+    basic_authorize "admin", "secret"
+    get "/reindex", {}, "REMOTE_ADDR" => OUTSIDE_IP
+    assert last_response.redirect?
+  end
+
+  test "a whitelisted IP can still browse and download" do
+    inject_gems { |builder| builder.gem "foo", version: "1.2.3" }
+    whitelist_outside_ip
+    ["/", "/gems/foo", "/gems/foo-1.2.3.gem"].each do |path|
+      get path, {}, "REMOTE_ADDR" => OUTSIDE_IP
+      assert_equal 200, last_response.status, "GET #{path}"
+    end
   end
 
   test "CLI clients with Basic auth skip the CSRF token" do

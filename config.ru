@@ -4,14 +4,13 @@ require "rack/auth/basic"
 require "rack/request"
 
 class GeminaboxProtectedRoutes
-  PROTECTED_RULES = [
-    { methods: %w[GET POST], path: %r{\A/upload/?\z} },
-    { methods: %w[POST], path: %r{\A/api/v1/gems/?\z} },
-    { methods: %w[DELETE POST], path: %r{\A/gems/.*\.gem\z} },
-    { methods: %w[DELETE POST], path: %r{\A/api/v1/gems/yank/?\z} },
-    # Rebuilds the whole index. A whitelisted IP may download, not rebuild.
-    { methods: %w[GET POST], path: %r{\A/reindex/?\z} }
-  ].freeze
+  # Write requests to these paths stay open so a user can log in and out.
+  OPEN_WRITE_PATHS = %w[/login /logout].freeze
+  # GET routes that change state or rebuild data. Add any new one here.
+  PROTECTED_GET_PATH = %r{\A/(upload|reindex)/?\z}
+  # Rebuilds the whole index. Needs admin Basic credentials, not a session,
+  # because a cross-site link sends the SameSite=Lax cookie on a top-level GET.
+  BASIC_ONLY_PATH = %r{\A/reindex/?\z}
 
   def initialize(app, username:, password:)
     @app = app
@@ -21,7 +20,8 @@ class GeminaboxProtectedRoutes
 
   def call(env)
     request = Rack::Request.new(env)
-    return @app.call(env) unless protected_request?(request)
+    path = normalized_path(request)
+    return @app.call(env) unless protected_request?(request, path)
 
     ip = Geminabox::IpWhitelist.client_ip(env)
     if (seconds = Geminabox::LoginThrottle.retry_after(ip))
@@ -29,7 +29,7 @@ class GeminaboxProtectedRoutes
     end
 
     # The /login form sets this for the admin account only.
-    return @app.call(env) if logged_in?(env)
+    return @app.call(env) if logged_in?(env) && !basic_only?(path)
 
     return @app.call(env) if authorized?(env)
 
@@ -41,11 +41,36 @@ class GeminaboxProtectedRoutes
 
   private
 
-  def protected_request?(request)
-    PROTECTED_RULES.any? do |rule|
-      rule[:methods].include?(request.request_method) &&
-        rule[:path].match?(request.path_info)
+  # Sinatra decodes percent-encoding before it routes, so match the decoded
+  # path, with repeated slashes collapsed. Returns nil for a path that does not
+  # decode or holds a NUL byte. The caller treats nil as protected.
+  def normalized_path(request)
+    path = Rack::Utils.unescape_path(request.path_info).squeeze("/")
+    path.include?("\0") ? nil : path
+  rescue ArgumentError, EncodingError
+    nil
+  end
+
+  # Sinatra runs the GET route for HEAD, so HEAD counts as GET.
+  def effective_method(request)
+    method = request.request_method
+    method == "HEAD" ? "GET" : method
+  end
+
+  # Deny by default. Any method except GET and OPTIONS needs credentials,
+  # whatever the path. A GET needs them only on the state-changing routes.
+  def protected_request?(request, path)
+    return true if path.nil?
+
+    case effective_method(request)
+    when "OPTIONS" then false
+    when "GET" then path.match?(PROTECTED_GET_PATH)
+    else !OPEN_WRITE_PATHS.include?(path)
     end
+  end
+
+  def basic_only?(path)
+    !path.nil? && path.match?(BASIC_ONLY_PATH)
   end
 
   def logged_in?(env)
@@ -101,10 +126,13 @@ use Rack::Session::Cookie,
 use GeminaboxProtectedRoutes, username: username, password: password
 use Rack::Protection
 # Browser forms carry a session token. CLI clients (gem push, gem inabox,
-# bundler) send an Authorization header and no session, so they skip it.
+# bundler) send admin Basic credentials and no session, so they skip it.
+# Only GeminaboxProtectedRoutes sets REMOTE_USER, and only after the admin
+# credentials match. A client cannot set it, because request headers arrive
+# as HTTP_* keys. A bare Authorization header does not skip the token.
 # Rack::Protection's Origin check above still covers cross-site browser
 # requests that carry cached Basic credentials.
 use Rack::Protection::AuthenticityToken,
-    allow_if: ->(env) { env.key?("HTTP_AUTHORIZATION") }
+    allow_if: ->(env) { env["REMOTE_USER"] && env.key?("HTTP_AUTHORIZATION") }
 
 run Geminabox::Server
